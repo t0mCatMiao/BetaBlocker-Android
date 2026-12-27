@@ -59,6 +59,11 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("androidx.work:work-runtime-ktx:2.8.1")
     implementation("androidx.compose.material:material-icons-extended:1.5.4")
+    // 将 1.3.0 改为 1.2.1
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
+
+    // 显式指定一个与 AGP 8.1.0 兼容的 tracing 版本，避免自动拉取 2.0.1
+    implementation("androidx.tracing:tracing-android:1.3.0")
 
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:object-detection-custom:17.0.2")
