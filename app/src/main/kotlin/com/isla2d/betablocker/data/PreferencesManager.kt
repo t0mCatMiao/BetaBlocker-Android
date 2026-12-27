@@ -5,18 +5,19 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import androidx.datastore.preferences.preferencesDataStore
+
+// 正确用法：用 by 委托创建 Context 的扩展属性
+private val Context.dataStore by preferencesDataStore(name = "beta_blocker_prefs")
 
 class PreferencesManager(context: Context) {
     companion object {
-        private const val PREFERENCES_NAME = "beta_blocker_prefs"
         private val CENSOR_STYLE = stringPreferencesKey("censor_style")
         private val SENSITIVITY = floatPreferencesKey("sensitivity")
         private val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
         private val CENSOR_COLOR = intPreferencesKey("censor_color")
     }
 
-    private val dataStore = context.preferencesDataStore(name = PREFERENCES_NAME)
+    private val dataStore = context.dataStore
 
     val censorStyleFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[CENSOR_STYLE] ?: "pixelate"
