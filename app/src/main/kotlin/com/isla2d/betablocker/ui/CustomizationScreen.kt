@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.isla2d.betablocker.customization.CensorRule
 import com.isla2d.betablocker.customization.CensorizationCustomizer
+import androidx.compose.foundation.clickable
 
 @Composable
 fun CustomizationScreen(customizer: CensorizationCustomizer) {
