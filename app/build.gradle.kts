@@ -57,7 +57,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
 
     // 关键修复：降级到 1.2.1，这是与 Kotlin 1.9.0 兼容的稳定版本
-    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
 
     implementation("androidx.work:work-runtime-ktx:2.8.1")
     implementation("androidx.compose.material:material-icons-extended:1.5.4")
