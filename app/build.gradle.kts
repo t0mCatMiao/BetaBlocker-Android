@@ -46,7 +46,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.activity:activity-ktx:1.8.0")
-    
+
     // Jetpack Compose
     implementation("androidx.compose.ui:ui:1.5.4")
     implementation("androidx.compose.material3:material3:1.1.1")
@@ -54,17 +54,24 @@ dependencies {
     implementation("androidx.compose.runtime:runtime:1.5.4")
     implementation("androidx.activity:activity-compose:1.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.6.2")
-    
+
     // Lifecycle
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
-    
+
     // Data Storage
     implementation("androidx.datastore:datastore-preferences:1.0.0")
-    
+
     // Work Manager for background tasks
     implementation("androidx.work:work-runtime-ktx:2.8.1")
-    
+
+    // 修复图标缺失：ExpandLess, ExpandMore, CloudUpload 等
+    implementation("androidx.compose.material:material-icons-extended:1.5.4")
+
+    // 修复 ML Kit 相关错误：FaceDetector, ObjectDetection 等
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:object-detection:17.0.2")
+
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
