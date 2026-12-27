@@ -6,7 +6,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-// 正确用法：用 by 委托创建 Context 的扩展属性
 private val Context.dataStore by preferencesDataStore(name = "beta_blocker_prefs")
 
 class PreferencesManager(context: Context) {
