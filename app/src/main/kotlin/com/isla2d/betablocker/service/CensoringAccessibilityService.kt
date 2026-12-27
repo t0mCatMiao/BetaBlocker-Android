@@ -108,7 +108,8 @@ class CensoringAccessibilityService : AccessibilityService() {
                         buffer.close()
                     }
 
-                    if (bitmap == null) {
+                    val screenBitmap = bitmap
+                    if (screenBitmap == null) {
                         captureInProgress = false
                         Log.w(TAG, "Could not convert the accessibility screenshot to a bitmap")
                         return
@@ -116,17 +117,17 @@ class CensoringAccessibilityService : AccessibilityService() {
 
                     serviceScope.launch(Dispatchers.Default) {
                         try {
-                            val detected = detector.detectAllContent(bitmap)
+                            val detected = detector.detectAllContent(screenBitmap)
                             val visible = detected.filter(::meetsSensitivity)
                             val regions = visible.mapNotNull { item ->
-                                createRegion(bitmap, item)
+                                createRegion(screenBitmap, item)
                             }
                             launch(Dispatchers.Main.immediate) {
                                 captureInProgress = false
                                 if (settings.detectionEnabled) {
                                     showRegions(regions)
                                 } else {
-                                    regions.forEach { it.bitmap.recycle() }
+                                    regions.forEach { it.bitmap?.recycle() }
                                     clearOverlay()
                                 }
                             }
@@ -137,7 +138,7 @@ class CensoringAccessibilityService : AccessibilityService() {
                             captureInProgress = false
                             Log.e(TAG, "Screen content detection failed", error)
                         } finally {
-                            bitmap.recycle()
+                            screenBitmap.recycle()
                         }
                     }
                 }

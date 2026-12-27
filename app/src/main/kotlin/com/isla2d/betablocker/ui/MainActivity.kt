@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { service ->
                 val info = service.resolveInfo?.serviceInfo
-                info?.packageName == packageName && info.name == serviceName
+                info?.packageName == packageName && info?.name == serviceName
             }
     }
 
