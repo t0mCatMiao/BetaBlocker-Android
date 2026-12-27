@@ -6,7 +6,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.objects.ObjectDetection
-import com.google.mlkit.vision.objects.custom.CustomObjectDetectorOptions
+import com.google.mlkit.vision.objects.ObjectDetectorOptions
 
 class MLContentDetector(context: Context) {
     private val faceDetector: FaceDetector = FaceDetection.getClient()
@@ -20,8 +20,10 @@ class MLContentDetector(context: Context) {
     }
 
     private fun setupObjectDetector(context: Context): com.google.mlkit.vision.objects.ObjectDetector {
-        val options = CustomObjectDetectorOptions.Builder()
-            .setDetectorMode(CustomObjectDetectorOptions.STREAM_MODE)
+        val options = ObjectDetectorOptions.Builder()
+            .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
+            .enableMultipleObjects()
+            .enableClassification()
             .build()
         return ObjectDetection.getClient(options)
     }
