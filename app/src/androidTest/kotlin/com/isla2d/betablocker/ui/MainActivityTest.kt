@@ -17,9 +17,9 @@ class MainActivityTest {
     @Test
     fun mainScreenOpensSettings() {
         composeRule.onNodeWithText("Beta Blocker").assertIsDisplayed()
-        composeRule.onNodeWithText("Enable Service").assertIsDisplayed()
+        composeRule.onNodeWithText("Grant accessibility access").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Configure Preferences").performClick()
+        composeRule.onNodeWithText("Censor settings").performClick()
 
         composeRule.onNodeWithText("Censor Settings").assertIsDisplayed()
         composeRule.onNodeWithText("Sensitivity: 50%").assertIsDisplayed()

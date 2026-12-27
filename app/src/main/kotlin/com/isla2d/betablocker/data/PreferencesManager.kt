@@ -8,15 +8,32 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "beta_blocker_prefs")
 
+data class CensorSettings(
+    val censorStyle: String = "pixelate",
+    val sensitivity: Float = 50f,
+    val detectionEnabled: Boolean = false,
+    val censorColor: Int = 0xFF000000.toInt()
+)
+
 class PreferencesManager(context: Context) {
     companion object {
         private val CENSOR_STYLE = stringPreferencesKey("censor_style")
         private val SENSITIVITY = floatPreferencesKey("sensitivity")
         private val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
         private val CENSOR_COLOR = intPreferencesKey("censor_color")
+        private val DETECTION_ENABLED = booleanPreferencesKey("detection_enabled")
     }
 
     private val dataStore = context.dataStore
+
+    val settingsFlow: Flow<CensorSettings> = dataStore.data.map { prefs ->
+        CensorSettings(
+            censorStyle = prefs[CENSOR_STYLE] ?: "pixelate",
+            sensitivity = prefs[SENSITIVITY] ?: 50f,
+            detectionEnabled = prefs[DETECTION_ENABLED] ?: false,
+            censorColor = prefs[CENSOR_COLOR] ?: 0xFF000000.toInt()
+        )
+    }
 
     val censorStyleFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[CENSOR_STYLE] ?: "pixelate"
@@ -55,6 +72,12 @@ class PreferencesManager(context: Context) {
     suspend fun setCensorColor(color: Int) {
         dataStore.edit { prefs ->
             prefs[CENSOR_COLOR] = color
+        }
+    }
+
+    suspend fun setDetectionEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[DETECTION_ENABLED] = enabled
         }
     }
 }

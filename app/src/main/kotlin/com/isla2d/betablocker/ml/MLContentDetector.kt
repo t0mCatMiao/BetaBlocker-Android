@@ -7,6 +7,11 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
+import com.google.android.gms.tasks.Task
+import java.util.concurrent.CancellationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 class MLContentDetector(context: Context) {
     private val faceDetector: FaceDetector = FaceDetection.getClient()
@@ -21,7 +26,7 @@ class MLContentDetector(context: Context) {
 
     private fun setupObjectDetector(context: Context): com.google.mlkit.vision.objects.ObjectDetector {
         val options = ObjectDetectorOptions.Builder()
-            .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
+            .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE)
             .enableMultipleObjects()
             .enableClassification()
             .build()
@@ -29,50 +34,34 @@ class MLContentDetector(context: Context) {
     }
 
     suspend fun detectFaces(bitmap: Bitmap): List<DetectedObject> {
-        return try {
-            val image = InputImage.fromBitmap(bitmap, 0)
-            val faces = faceDetector.process(image)
-                .addOnSuccessListener { detectedFaces ->
-                    // Faces detected
-                }
-                .result
-
-            faces.map { face ->
-                DetectedObject(
-                    type = FACE,
-                    boundingBox = face.boundingBox,
-                    confidence = 0.95f,
-                    label = "Face"
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
+        val faces = faceDetector.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
+        return faces.map { face ->
+            DetectedObject(
+                type = FACE,
+                boundingBox = face.boundingBox,
+                confidence = 0.95f,
+                label = "Face"
+            )
         }
     }
 
     suspend fun detectObjects(bitmap: Bitmap): List<DetectedObject> {
-        return try {
-            val image = InputImage.fromBitmap(bitmap, 0)
-            val detectedObjects = objectDetector.process(image).result
-
-            detectedObjects.mapNotNull { obj ->
-                val label = obj.labels.firstOrNull()?.text ?: return@mapNotNull null
-                val type = when {
-                    label.contains("person", ignoreCase = true) -> PERSON
-                    label.contains("hand", ignoreCase = true) -> HAND
-                    label.contains("head", ignoreCase = true) -> HEAD
-                    else -> label
-                }
-
-                DetectedObject(
-                    type = type,
-                    boundingBox = obj.boundingBox,
-                    confidence = obj.labels.firstOrNull()?.confidence ?: 0.5f,
-                    label = label
-                )
+        val detectedObjects = objectDetector.process(InputImage.fromBitmap(bitmap, 0)).awaitResult()
+        return detectedObjects.mapNotNull { obj ->
+            val label = obj.labels.firstOrNull()?.text ?: return@mapNotNull null
+            val type = when {
+                label.contains("person", ignoreCase = true) -> PERSON
+                label.contains("hand", ignoreCase = true) -> HAND
+                label.contains("head", ignoreCase = true) -> HEAD
+                else -> label
             }
-        } catch (e: Exception) {
-            emptyList()
+
+            DetectedObject(
+                type = type,
+                boundingBox = obj.boundingBox,
+                confidence = obj.labels.firstOrNull()?.confidence ?: 0.5f,
+                label = label
+            )
         }
     }
 
@@ -86,6 +75,21 @@ class MLContentDetector(context: Context) {
         faceDetector.close()
         objectDetector.close()
     }
+
+    private suspend fun <T> Task<T>.awaitResult(): T =
+        suspendCancellableCoroutine { continuation ->
+            addOnSuccessListener { result ->
+                if (continuation.isActive) continuation.resume(result)
+            }
+            addOnFailureListener { error ->
+                if (continuation.isActive) continuation.resumeWithException(error)
+            }
+            addOnCanceledListener {
+                if (continuation.isActive) {
+                    continuation.cancel(CancellationException("ML Kit detection was cancelled"))
+                }
+            }
+        }
 }
 
 data class DetectedObject(

@@ -15,5 +15,5 @@
     <string name="version">Version 1.0.0</string>
     
     <!-- 补充无障碍服务描述，修复 accessibility_config.xml 引用缺失 -->
-    <string name="accessibility_description">BetaBlocker uses the Accessibility Service to detect and censor sensitive content on screen.</string>
+    <string name="accessibility_description">With your permission, Beta Blocker analyzes screenshots on this device to find faces and cover them. Screenshots are processed locally and are not uploaded.</string>
 </resources>
