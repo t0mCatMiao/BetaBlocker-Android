@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
@@ -33,6 +34,8 @@ class CensoringAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "CensorAccessibility"
         private const val SCAN_INTERVAL_MS = 1_200L
+        private const val MISS_GRACE_MS = 3_600L
+        private const val MAX_ANALYSIS_EDGE = 1_600
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -46,6 +49,7 @@ class CensoringAccessibilityService : AccessibilityService() {
     @Volatile
     private var captureInProgress = false
     private var displayedBitmaps = emptyList<Bitmap>()
+    private var lastNonEmptyDetectionAt = 0L
 
     private val scanLoop = object : Runnable {
         override fun run() {
@@ -115,7 +119,7 @@ class CensoringAccessibilityService : AccessibilityService() {
 
                     serviceScope.launch(Dispatchers.Default) {
                         try {
-                            val detected = detector.detectAllContent(screenBitmap)
+                            val detected = detectAtDisplayResolution(screenBitmap)
                             val visible = detected.filter(::meetsSensitivity)
                             val regions = visible.mapNotNull { item ->
                                 createRegion(screenBitmap, item)
@@ -147,6 +151,38 @@ class CensoringAccessibilityService : AccessibilityService() {
                 }
             }
         )
+    }
+
+    private suspend fun detectAtDisplayResolution(bitmap: Bitmap): List<DetectedObject> {
+        val scale = minOf(1f, MAX_ANALYSIS_EDGE.toFloat() / maxOf(bitmap.width, bitmap.height))
+        val analysisBitmap = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            bitmap
+        }
+
+        return try {
+            val scaleX = bitmap.width.toFloat() / analysisBitmap.width
+            val scaleY = bitmap.height.toFloat() / analysisBitmap.height
+            detector.detectAllContent(analysisBitmap).map { item ->
+                val bounds = item.boundingBox
+                item.copy(
+                    boundingBox = Rect(
+                        (bounds.left * scaleX).toInt(),
+                        (bounds.top * scaleY).toInt(),
+                        (bounds.right * scaleX).toInt(),
+                        (bounds.bottom * scaleY).toInt()
+                    )
+                )
+            }
+        } finally {
+            if (analysisBitmap !== bitmap) analysisBitmap.recycle()
+        }
     }
 
     private fun meetsSensitivity(item: DetectedObject): Boolean {
@@ -196,44 +232,58 @@ class CensoringAccessibilityService : AccessibilityService() {
         source.getPixels(original, 0, width, 0, 0, width, height)
 
         for (y in 0 until height) {
+            var red = 0
+            var green = 0
+            var blue = 0
+            var alpha = 0
+            for (sampleX in -radius..radius) {
+                val color = original[y * width + sampleX.coerceIn(0, width - 1)]
+                red += color shr 16 and 0xFF
+                green += color shr 8 and 0xFF
+                blue += color and 0xFF
+                alpha += color ushr 24
+            }
+            val count = radius * 2 + 1
             for (x in 0 until width) {
-                var red = 0
-                var green = 0
-                var blue = 0
-                var alpha = 0
-                var count = 0
-                for (sampleX in (x - radius).coerceAtLeast(0)..(x + radius).coerceAtMost(width - 1)) {
-                    val color = original[y * width + sampleX]
-                    red += color shr 16 and 0xFF
-                    green += color shr 8 and 0xFF
-                    blue += color and 0xFF
-                    alpha += color ushr 24
-                    count++
-                }
                 horizontal[y * width + x] =
                     (alpha / count shl 24) or (red / count shl 16) or
                         (green / count shl 8) or (blue / count)
+                val removeX = (x - radius).coerceIn(0, width - 1)
+                val addX = (x + radius + 1).coerceIn(0, width - 1)
+                val removed = original[y * width + removeX]
+                val added = original[y * width + addX]
+                red += (added shr 16 and 0xFF) - (removed shr 16 and 0xFF)
+                green += (added shr 8 and 0xFF) - (removed shr 8 and 0xFF)
+                blue += (added and 0xFF) - (removed and 0xFF)
+                alpha += (added ushr 24) - (removed ushr 24)
             }
         }
 
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var red = 0
-                var green = 0
-                var blue = 0
-                var alpha = 0
-                var count = 0
-                for (sampleY in (y - radius).coerceAtLeast(0)..(y + radius).coerceAtMost(height - 1)) {
-                    val color = horizontal[sampleY * width + x]
-                    red += color shr 16 and 0xFF
-                    green += color shr 8 and 0xFF
-                    blue += color and 0xFF
-                    alpha += color ushr 24
-                    count++
-                }
+        for (x in 0 until width) {
+            var red = 0
+            var green = 0
+            var blue = 0
+            var alpha = 0
+            for (sampleY in -radius..radius) {
+                val color = horizontal[sampleY.coerceIn(0, height - 1) * width + x]
+                red += color shr 16 and 0xFF
+                green += color shr 8 and 0xFF
+                blue += color and 0xFF
+                alpha += color ushr 24
+            }
+            val count = radius * 2 + 1
+            for (y in 0 until height) {
                 blurred[y * width + x] =
                     (alpha / count shl 24) or (red / count shl 16) or
                         (green / count shl 8) or (blue / count)
+                val removeY = (y - radius).coerceIn(0, height - 1)
+                val addY = (y + radius + 1).coerceIn(0, height - 1)
+                val removed = horizontal[removeY * width + x]
+                val added = horizontal[addY * width + x]
+                red += (added shr 16 and 0xFF) - (removed shr 16 and 0xFF)
+                green += (added shr 8 and 0xFF) - (removed shr 8 and 0xFF)
+                blue += (added and 0xFF) - (removed and 0xFF)
+                alpha += (added ushr 24) - (removed ushr 24)
             }
         }
 
@@ -244,9 +294,11 @@ class CensoringAccessibilityService : AccessibilityService() {
 
     private fun showRegions(regions: List<CensorRegion>) {
         if (regions.isEmpty()) {
-            clearOverlay()
+            val elapsed = SystemClock.elapsedRealtime() - lastNonEmptyDetectionAt
+            if (overlayRoot == null || elapsed >= MISS_GRACE_MS) clearOverlay()
             return
         }
+        lastNonEmptyDetectionAt = SystemClock.elapsedRealtime()
 
         val root = overlayRoot ?: FrameLayout(this).also { view ->
             val params = WindowManager.LayoutParams(
@@ -271,6 +323,8 @@ class CensoringAccessibilityService : AccessibilityService() {
         root.removeAllViews()
         displayedBitmaps.forEach { it.recycle() }
         displayedBitmaps = regions.mapNotNull { it.bitmap }
+        val rootLocation = IntArray(2)
+        root.getLocationOnScreen(rootLocation)
         regions.forEach { region ->
             val view = if (region.bitmap == null) {
                 View(this).apply { setBackgroundColor(region.color) }
@@ -281,8 +335,8 @@ class CensoringAccessibilityService : AccessibilityService() {
                 }
             }
             val layoutParams = FrameLayout.LayoutParams(region.bounds.width(), region.bounds.height()).apply {
-                leftMargin = region.bounds.left
-                topMargin = region.bounds.top
+                leftMargin = region.bounds.left - rootLocation[0]
+                topMargin = region.bounds.top - rootLocation[1]
             }
             root.addView(view, layoutParams)
         }
@@ -300,6 +354,7 @@ class CensoringAccessibilityService : AccessibilityService() {
         }
         displayedBitmaps.forEach { it.recycle() }
         displayedBitmaps = emptyList()
+        lastNonEmptyDetectionAt = 0L
     }
 
     private data class CensorRegion(
