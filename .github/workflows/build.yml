@@ -1,0 +1,38 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch: # 支持手动点击运行
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # 升级到 v5，支持 Node 24
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5 # 升级到 v5，这是修复弃用警告的关键
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # 关键修复：移除了空的 with 块，避免 YAML 语法错误
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4 # v4 默认使用 cmdline-tools 20.0，能自动处理依赖[reference:0]
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6 # 升级到 v6，支持 Node 24[reference:1]
+        with:
+          gradle-version: '8.2' # 项目要求 Gradle 8.1.0+
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v5 # 升级到 v5，支持 Node 24
+        with:
+          name: BetaBlocker-Debug-APK
+          path: "app/build/outputs/apk/debug/*.apk"
