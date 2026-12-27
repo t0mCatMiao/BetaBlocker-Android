@@ -62,9 +62,6 @@ dependencies {
     // Data Storage
     implementation("androidx.datastore:datastore-preferences:1.0.0")
     
-    // Accessibility Service
-    implementation("androidx.accessibilityservice:accessibilityservice:1.0.0")
-    
     // Work Manager for background tasks
     implementation("androidx.work:work-runtime-ktx:2.8.1")
     
