@@ -28,14 +28,6 @@ jobs:
         with:
           gradle-version: '8.2' # 项目要求 Gradle 8.1.0+
 
-      - name: Run UI smoke test on Android emulator
-        uses: ReactiveCircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          disable-animations: true
-          script: gradle connectedDebugAndroidTest
-
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 
@@ -44,3 +36,13 @@ jobs:
         with:
           name: BetaBlocker-Debug-APK
           path: "app/build/outputs/apk/debug/*.apk"
+
+      - name: Run UI smoke test on Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest
