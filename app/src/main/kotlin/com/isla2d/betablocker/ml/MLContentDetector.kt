@@ -2,6 +2,7 @@ package com.isla2d.betablocker.ml
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
@@ -67,7 +68,14 @@ class MLContentDetector(context: Context) {
 
     suspend fun detectAllContent(bitmap: Bitmap): List<DetectedObject> {
         val faces = detectFaces(bitmap)
-        val objects = detectObjects(bitmap)
+        val objects = try {
+            detectObjects(bitmap)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("MLContentDetector", "Object detection failed; retaining face detections", error)
+            emptyList()
+        }
         return (faces + objects).distinctBy { "${it.boundingBox}" }
     }
 

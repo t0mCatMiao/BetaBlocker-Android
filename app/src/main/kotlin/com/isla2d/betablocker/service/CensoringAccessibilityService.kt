@@ -17,8 +17,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.view.View
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import com.isla2d.betablocker.data.CensorSettings
 import com.isla2d.betablocker.data.PreferencesManager
 import com.isla2d.betablocker.ml.DetectedObject
@@ -171,9 +169,7 @@ class CensoringAccessibilityService : AccessibilityService() {
 
         val crop = Bitmap.createBitmap(bitmap, bounds.left, bounds.top, bounds.width(), bounds.height())
         val styledBitmap = when (settings.censorStyle) {
-            "blur" -> {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) pixelate(crop) else crop
-            }
+            "blur" -> blur(crop)
             "pixelate" -> pixelate(crop)
             else -> null
         }
@@ -187,6 +183,62 @@ class CensoringAccessibilityService : AccessibilityService() {
         val small = Bitmap.createScaledBitmap(source, smallWidth, smallHeight, false)
         return Bitmap.createScaledBitmap(small, source.width, source.height, false).also {
             if (small !== source) small.recycle()
+        }
+    }
+
+    private fun blur(source: Bitmap): Bitmap {
+        val width = source.width
+        val height = source.height
+        val radius = minOf(6, (minOf(width, height) / 8).coerceAtLeast(2))
+        val original = IntArray(width * height)
+        val horizontal = IntArray(original.size)
+        val blurred = IntArray(original.size)
+        source.getPixels(original, 0, width, 0, 0, width, height)
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                var red = 0
+                var green = 0
+                var blue = 0
+                var alpha = 0
+                var count = 0
+                for (sampleX in (x - radius).coerceAtLeast(0)..(x + radius).coerceAtMost(width - 1)) {
+                    val color = original[y * width + sampleX]
+                    red += color shr 16 and 0xFF
+                    green += color shr 8 and 0xFF
+                    blue += color and 0xFF
+                    alpha += color ushr 24
+                    count++
+                }
+                horizontal[y * width + x] =
+                    (alpha / count shl 24) or (red / count shl 16) or
+                        (green / count shl 8) or (blue / count)
+            }
+        }
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                var red = 0
+                var green = 0
+                var blue = 0
+                var alpha = 0
+                var count = 0
+                for (sampleY in (y - radius).coerceAtLeast(0)..(y + radius).coerceAtMost(height - 1)) {
+                    val color = horizontal[sampleY * width + x]
+                    red += color shr 16 and 0xFF
+                    green += color shr 8 and 0xFF
+                    blue += color and 0xFF
+                    alpha += color ushr 24
+                    count++
+                }
+                blurred[y * width + x] =
+                    (alpha / count shl 24) or (red / count shl 16) or
+                        (green / count shl 8) or (blue / count)
+            }
+        }
+
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(blurred, 0, width, 0, 0, width, height)
         }
     }
 
@@ -226,12 +278,6 @@ class CensoringAccessibilityService : AccessibilityService() {
                 ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_XY
                     setImageBitmap(region.bitmap)
-                    if (settings.censorStyle == "blur" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
-                    }
-                    if (settings.censorStyle == "blur" && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                        setBackgroundColor(Color.BLACK)
-                    }
                 }
             }
             val layoutParams = FrameLayout.LayoutParams(region.bounds.width(), region.bounds.height()).apply {
